@@ -1,9 +1,14 @@
+import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
+
+# Import TenantBase and all tenant models
+from app.db.tenant_base import TenantBase
+import app.db.tenant_models  # noqa: F401 — registers all tenant models onto TenantBase
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -14,11 +19,8 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
-target_metadata = None
+# Tell alembic about our tenant models
+target_metadata = TenantBase.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -26,19 +28,15 @@ target_metadata = None
 # ... etc.
 
 
+def _get_url() -> str:
+    """Read DATABASE_URL from the environment, falling back to alembic.ini."""
+    url = os.environ.get("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
+    return url.replace("postgresql://", "postgresql+psycopg://", 1)
+
+
 def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode.
-
-    This configures the context with just a URL
-    and not an Engine, though an Engine is acceptable
-    here as well.  By skipping the Engine creation
-    we don't even need a DBAPI to be available.
-
-    Calls to context.execute() here emit the given string to the
-    script output.
-
-    """
-    url = config.get_main_option("sqlalchemy.url")
+    """Run migrations in 'offline' mode."""
+    url = _get_url()
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -51,14 +49,12 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode.
+    """Run migrations in 'online' mode."""
+    configuration = config.get_section(config.config_ini_section, {})
+    configuration["sqlalchemy.url"] = _get_url()
 
-    In this scenario we need to create an Engine
-    and associate a connection with the context.
-
-    """
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
