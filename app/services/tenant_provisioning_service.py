@@ -7,6 +7,7 @@ from urllib.parse import urlparse, urlunparse
 from sqlalchemy import create_engine, text
 
 from app.core.settings import get_settings
+from app.db.session import _normalize_sync_url
 from app.db.tenant_base import TenantBase
 
 
@@ -30,7 +31,7 @@ class TenantProvisioningService:
     @staticmethod
     def _build_tenant_db_url(tenant_db_name: str) -> str:
         settings = get_settings()
-        parsed = urlparse(settings.database_url)
+        parsed = urlparse(_normalize_sync_url(settings.database_url))
 
         if parsed.scheme.startswith("sqlite"):
             current_path = Path(parsed.path)
@@ -42,7 +43,7 @@ class TenantProvisioningService:
 
     def _create_database(self, tenant_db_name: str) -> None:
         settings = get_settings()
-        parsed = urlparse(settings.database_url)
+        parsed = urlparse(_normalize_sync_url(settings.database_url))
 
         if parsed.scheme.startswith("sqlite"):
             tenant_db_url = self._build_tenant_db_url(tenant_db_name)

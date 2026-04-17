@@ -42,7 +42,7 @@ settings = get_settings()
 
 
 def _run_tenant_migrations() -> None:
-    """Apply pending Alembic migrations to all tenant databases on startup."""
+    """Ensure every known tenant has its database created and migrated to head."""
     from app.repositories.tenant_repository import tenant_repository
     from app.services.tenant_provisioning_service import (
         TenantProvisioningError,
@@ -52,12 +52,12 @@ def _run_tenant_migrations() -> None:
     tenants = tenant_repository.list_all()
     if not tenants:
         return
-    tenant_db_names = [t.db_name for t in tenants]
-    try:
-        tenant_provisioning_service.migrate_all_tenants(tenant_db_names)
-        print(f"Tenant migrations applied to {len(tenant_db_names)} database(s).")
-    except TenantProvisioningError as exc:
-        print(f"Warning: tenant migration failed: {exc}")
+    for tenant in tenants:
+        try:
+            tenant_provisioning_service.provision(tenant.db_name)
+        except TenantProvisioningError as exc:
+            print(f"Warning: tenant provisioning failed for '{tenant.db_name}': {exc}")
+    print(f"Tenant provisioning checked for {len(tenants)} database(s).")
 
 
 def _seed_default_apps() -> None:
