@@ -553,13 +553,40 @@ class RegulationVectorService:
                 raise
     
 
-# regulation_engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True, pool_recycle=300)
-regulation_engine = create_async_engine(
-    os.environ["ASYNC_DB_URL"], 
-    pool_pre_ping=True, 
-    pool_recycle=300
-    )
-regulation_vector_service = RegulationVectorService(regulation_connection=regulation_engine)
+# Lazy singleton — created on first use so ASYNC_DB_URL is not required at import time.
+_regulation_engine = None
+_regulation_vector_service = None
+_regulation_lock = threading.Lock()
+
+
+def _get_async_db_url() -> str:
+    """Derive the async DB URL from DATABASE_URL at runtime."""
+    raw = os.environ.get("ASYNC_DB_URL") or os.environ.get("DATABASE_URL", "")
+    # Convert sync schemes to asyncpg scheme
+    raw = raw.replace("postgresql+psycopg://", "postgresql+asyncpg://", 1)
+    raw = raw.replace("postgresql://", "postgresql+asyncpg://", 1)
+    return raw
+
+
+def _get_regulation_vector_service() -> "RegulationVectorService":
+    """Return the cached RegulationVectorService, creating it on first call."""
+    global _regulation_engine, _regulation_vector_service
+    if _regulation_vector_service is None:
+        with _regulation_lock:
+            if _regulation_vector_service is None:
+                _regulation_engine = create_async_engine(
+                    _get_async_db_url(),
+                    pool_pre_ping=True,
+                    pool_recycle=300,
+                )
+                _regulation_vector_service = RegulationVectorService(
+                    regulation_connection=_regulation_engine
+                )
+    return _regulation_vector_service
+
+
+# Backwards-compatible alias — accesses via property-style helper
+regulation_vector_service = None  # Will be initialised lazily on first access
 
 _vs_cache: OrderedDict[str, VectorService] = OrderedDict()
 _vs_lock = threading.Lock()

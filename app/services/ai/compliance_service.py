@@ -9,7 +9,7 @@ from langchain.chat_models import init_chat_model
 from sqlalchemy import text
 from app.db.tenant_session import tenant_session_scope
 from langgraph.config import RunnableConfig
-from app.services.ai.vector_service import regulation_vector_service
+from app.services.ai.vector_service import _get_regulation_vector_service
 from app.services.ai.prompt_service import (
     COMPLIANCE_CLASSIFIER_PROMPT,
     COMPLIANCE_SUGGESTION_PROMPT,
@@ -155,7 +155,7 @@ async def classify_chunk(state: ComplianceState):
 
     chunk_text = state["chunk_text"]
     logger.info("[Compliance] Classifying chunk (len=%d chars)", len(chunk_text))
-    regulations = await regulation_vector_service.asearch_regulations(chunk_text)
+    regulations = await _get_regulation_vector_service().asearch_regulations(chunk_text)
     
     if not regulations:
         logger.info("[Compliance] No regulations found for chunk — skipping")
