@@ -35,6 +35,7 @@ coverage.xml
 .DS_Store
 Thumbs.db
 *.log
+temp_source.py
 
 # Alembic (keep ini files, ignore versions if auto-generated)
 # alembic/versions/  # uncomment if you don't want to track migrations
