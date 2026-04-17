@@ -78,8 +78,9 @@ def _get_recursive_splitter():
 
 def _build_tenant_db_url(tenant_db_name: str) -> str:
     from app.core.settings import get_settings
+    from app.db.session import _normalize_sync_url
     settings = get_settings()
-    parsed = urlparse(settings.database_url)
+    parsed = urlparse(_normalize_sync_url(settings.database_url))
     new_path = "/" + tenant_db_name
     return urlunparse(parsed._replace(path=new_path))
 
