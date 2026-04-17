@@ -21,8 +21,20 @@ class SummaryPoints(BaseModel):
 class ChangeLogsSummary(BaseModel):
     summary: str = Field(..., description="brief 2-4 lines summary of changes")
 
-CHANGE_LOGS_MODEL = init_chat_model(model="gpt-5", model_provider='openai').with_structured_output(SummaryPoints)
-SUMMARY_MODEL = init_chat_model(model="gpt-5", model_provider='openai').with_structured_output(ChangeLogsSummary)
+_CHANGE_LOGS_MODEL = None
+_SUMMARY_MODEL = None
+
+def get_change_logs_model():
+    global _CHANGE_LOGS_MODEL
+    if _CHANGE_LOGS_MODEL is None:
+        _CHANGE_LOGS_MODEL = init_chat_model(model="gpt-5", model_provider='openai').with_structured_output(SummaryPoints)
+    return _CHANGE_LOGS_MODEL
+
+def get_summary_model():
+    global _SUMMARY_MODEL
+    if _SUMMARY_MODEL is None:
+        _SUMMARY_MODEL = init_chat_model(model="gpt-5", model_provider='openai').with_structured_output(ChangeLogsSummary)
+    return _SUMMARY_MODEL
 
 class DiffService:
     def __init__(self):
@@ -187,7 +199,7 @@ class DiffService:
 
         for batch in self.pack_chunks(new_docs):
             content += "\n".join(batch)
-            response = CHANGE_LOGS_MODEL.invoke([
+            response = get_change_logs_model().invoke([
                 SystemMessage(ADDITION_SUMMARY_PROMPT),
                 HumanMessage(content)
             ])
@@ -203,7 +215,7 @@ class DiffService:
 
         for batch in self.pack_modified_chunks(modified_chunks):
             content += "\n".join(batch)
-            response = CHANGE_LOGS_MODEL.invoke([
+            response = get_change_logs_model().invoke([
                 SystemMessage(MODIFIED_SUMMARY_PROMPT),
                 HumanMessage(content)
             ])
@@ -219,7 +231,7 @@ class DiffService:
 
         for batch in self.pack_chunks(deleted_chunks):
             content += "\n".join(batch)
-            response = CHANGE_LOGS_MODEL.invoke([
+            response = get_change_logs_model().invoke([
                 SystemMessage(DELETED_SUMMARY_PROMPT),
                 HumanMessage(content)
             ])
@@ -289,7 +301,7 @@ class DiffService:
         Modified: {modified}
         Deleted: {deleted}
         """
-        response = await SUMMARY_MODEL.ainvoke([
+        response = await get_summary_model().ainvoke([
             SystemMessage(OVERALL_SUMMARY_PROMPT),
             HumanMessage(content)
         ])

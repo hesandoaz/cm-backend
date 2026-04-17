@@ -31,8 +31,12 @@ target_metadata = Base.metadata
 def _get_url() -> str:
     """Read DATABASE_URL from the environment, falling back to alembic.ini."""
     url = os.environ.get("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
-    # Railway injects postgresql://, but psycopg v3 needs postgresql+psycopg://
-    return url.replace("postgresql://", "postgresql+psycopg://", 1)
+    # Railway sometimes injects postgres:// or postgresql://
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return url
 
 
 def run_migrations_offline() -> None:

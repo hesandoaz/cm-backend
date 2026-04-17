@@ -86,9 +86,27 @@ async def retrieve_context(query: str, config: RunnableConfig) -> tuple[str, lis
         sources[doc.metadata.get("document_id")] = {"path": doc.metadata.get("path"), "file_name": doc.metadata.get("file_name"), "project_id": doc.metadata.get("project_id")}
     return content, sources
 
-CHAT_MODEL = init_chat_model(temperature=0).bind_tools([retrieve_context])
-TITLE_MODEL = init_chat_model(model="gpt-5-mini", temperature=0).with_structured_output(Title)
-FOLLOWUP_MODEL = init_chat_model(model="gpt-5-mini", temperature=0).with_structured_output(FollowUpQuestions)
+_CHAT_MODEL_INSTANCE = None
+_TITLE_MODEL_INSTANCE = None
+_FOLLOWUP_MODEL_INSTANCE = None
+
+def get_chat_model():
+    global _CHAT_MODEL_INSTANCE
+    if _CHAT_MODEL_INSTANCE is None:
+        _CHAT_MODEL_INSTANCE = init_chat_model(temperature=0).bind_tools([retrieve_context])
+    return _CHAT_MODEL_INSTANCE
+
+def get_title_model():
+    global _TITLE_MODEL_INSTANCE
+    if _TITLE_MODEL_INSTANCE is None:
+        _TITLE_MODEL_INSTANCE = init_chat_model(model="gpt-5-mini", temperature=0).with_structured_output(Title)
+    return _TITLE_MODEL_INSTANCE
+
+def get_followup_model():
+    global _FOLLOWUP_MODEL_INSTANCE
+    if _FOLLOWUP_MODEL_INSTANCE is None:
+        _FOLLOWUP_MODEL_INSTANCE = init_chat_model(model="gpt-5-mini", temperature=0).with_structured_output(FollowUpQuestions)
+    return _FOLLOWUP_MODEL_INSTANCE
 
 async def title_node(state: State) -> dict:
     if state["require_chat_title"]:
@@ -101,7 +119,7 @@ async def title_node(state: State) -> dict:
             start_on="human",
             end_on = ("human", "tool")
         )
-        response = await TITLE_MODEL.ainvoke([SystemMessage(content=title_system_prompt), *messages])
+        response = await get_title_model().ainvoke([SystemMessage(content=title_system_prompt), *messages])
         return {"chat_title": response.title}
     return {}
 
@@ -125,7 +143,7 @@ async def chat_node(state: State, config: RunnableConfig) -> dict:
 
     messages = [SystemMessage(content=system_prompt), *messages]
 
-    response = await CHAT_MODEL.ainvoke(messages, config={"configurable":{"model":config["configurable"]["model"], "model_provider":MODEL_PROVIDER[config["configurable"]["model"]]}})
+    response = await get_chat_model().ainvoke(messages, config={"configurable":{"model":config["configurable"]["model"], "model_provider":MODEL_PROVIDER[config["configurable"]["model"]]}})
 
     return {"messages":[response]}
 
@@ -153,7 +171,7 @@ async def follow_up_generation(state: State, config: RunnableConfig) -> dict:
             start_on="human",
             end_on = ("human", "tool")
         )
-    response = await FOLLOWUP_MODEL.ainvoke([SystemMessage(content=FOLLOW_UP_QUESTIONS_PROMPT), *messages])
+    response = await get_followup_model().ainvoke([SystemMessage(content=FOLLOW_UP_QUESTIONS_PROMPT), *messages])
     return {"follow_up_questions": response.questions}
     
 async def condition(state: State) -> Literal["tool_node", "title_node", END]:

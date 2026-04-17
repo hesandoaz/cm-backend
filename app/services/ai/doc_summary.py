@@ -35,9 +35,27 @@ class DocumentKeywords(BaseModel):
 
 
 
-_MAP_MODEL = init_chat_model(model="gpt-5-mini", model_provider="openai").with_structured_output(ChunkSummary)
-_REDUCE_MODEL = init_chat_model(model="gpt-5", model_provider="openai").with_structured_output(DocumentSummaryResult)
-_KEYWORD_MODEL = init_chat_model(model="gpt-5-mini", model_provider="openai").with_structured_output(DocumentKeywords)
+_MAP_MODEL_INSTANCE = None
+_REDUCE_MODEL_INSTANCE = None
+_KEYWORD_MODEL_INSTANCE = None
+
+def get_map_model():
+    global _MAP_MODEL_INSTANCE
+    if _MAP_MODEL_INSTANCE is None:
+        _MAP_MODEL_INSTANCE = init_chat_model(model="gpt-5-mini", model_provider="openai").with_structured_output(ChunkSummary)
+    return _MAP_MODEL_INSTANCE
+
+def get_reduce_model():
+    global _REDUCE_MODEL_INSTANCE
+    if _REDUCE_MODEL_INSTANCE is None:
+        _REDUCE_MODEL_INSTANCE = init_chat_model(model="gpt-5", model_provider="openai").with_structured_output(DocumentSummaryResult)
+    return _REDUCE_MODEL_INSTANCE
+
+def get_keyword_model():
+    global _KEYWORD_MODEL_INSTANCE
+    if _KEYWORD_MODEL_INSTANCE is None:
+        _KEYWORD_MODEL_INSTANCE = init_chat_model(model="gpt-5-mini", model_provider="openai").with_structured_output(DocumentKeywords)
+    return _KEYWORD_MODEL_INSTANCE
 
 
 class DocSummaryService:
@@ -106,7 +124,7 @@ class DocSummaryService:
 
     async def _map_summarise(self, batch_text: str) -> str:
         """Summarise a single batch of chunks."""
-        response = await _MAP_MODEL.ainvoke([
+        response = await get_map_model().ainvoke([
             SystemMessage(content=DOCUMENT_SUMMARY_MAP_PROMPT),
             HumanMessage(content=batch_text),
         ])
@@ -120,7 +138,7 @@ class DocSummaryService:
         )
 
         if len(combined) <= 30_000:
-            response = await _REDUCE_MODEL.ainvoke([
+            response = await get_reduce_model().ainvoke([
                 SystemMessage(content=DOCUMENT_SUMMARY_REDUCE_PROMPT),
                 HumanMessage(content=combined),
             ])
@@ -135,7 +153,7 @@ class DocSummaryService:
 
     async def _extract_keywords(self, summary: str) -> list[str]:
         """Derive 3-4 concise search keywords from the final summary."""
-        response = await _KEYWORD_MODEL.ainvoke([
+        response = await get_keyword_model().ainvoke([
             SystemMessage(content=DOCUMENT_KEYWORDS_PROMPT),
             HumanMessage(content=summary),
         ])

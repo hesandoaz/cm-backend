@@ -72,21 +72,42 @@ class ComplianceReportResult(BaseModel):
     report: str = Field(..., description="Full compliance report in markdown format")
 
 
-CLASSIFIER_MODEL = init_chat_model(
-    model="gpt-5-mini", model_provider="openai"
-).with_structured_output(ClassifyResult)
+_CLASSIFIER_MODEL = None
+_SUGGESTION_MODEL = None
+_SUMMARY_MODEL = None
+_REPORT_MODEL = None
 
-SUGGESTION_MODEL = init_chat_model(
-    model="gpt-5", model_provider="openai"
-).with_structured_output(SuggestionResult)
+def get_classifier_model():
+    global _CLASSIFIER_MODEL
+    if _CLASSIFIER_MODEL is None:
+        _CLASSIFIER_MODEL = init_chat_model(
+            model="gpt-5-mini", model_provider="openai"
+        ).with_structured_output(ClassifyResult)
+    return _CLASSIFIER_MODEL
 
-SUMMARY_MODEL = init_chat_model(
-    model="gpt-5", model_provider="openai"
-).with_structured_output(ComplianceSummaryResult)
+def get_suggestion_model():
+    global _SUGGESTION_MODEL
+    if _SUGGESTION_MODEL is None:
+        _SUGGESTION_MODEL = init_chat_model(
+            model="gpt-5", model_provider="openai"
+        ).with_structured_output(SuggestionResult)
+    return _SUGGESTION_MODEL
 
-REPORT_MODEL = init_chat_model(
-    model="claude-sonnet-4-6", model_provider="anthropic"
-)
+def get_summary_model():
+    global _SUMMARY_MODEL
+    if _SUMMARY_MODEL is None:
+        _SUMMARY_MODEL = init_chat_model(
+            model="gpt-5", model_provider="openai"
+        ).with_structured_output(ComplianceSummaryResult)
+    return _SUMMARY_MODEL
+
+def get_report_model():
+    global _REPORT_MODEL
+    if _REPORT_MODEL is None:
+        _REPORT_MODEL = init_chat_model(
+            model="claude-sonnet-4-6", model_provider="anthropic"
+        )
+    return _REPORT_MODEL
 
 
 class ComplianceState(TypedDict):
@@ -172,7 +193,7 @@ async def classify_chunk(state: ComplianceState):
                 ## Regulations
                 {reg_text}"""
 
-    result: ClassifyResult = await CLASSIFIER_MODEL.ainvoke([
+    result: ClassifyResult = await get_classifier_model().ainvoke([
         SystemMessage(content=COMPLIANCE_CLASSIFIER_PROMPT),
         HumanMessage(content=content),
     ])
@@ -231,7 +252,7 @@ async def generate_suggestions(state: ComplianceState):
                         Explanation: {item['explanation']}
                         """
 
-    suggestion_result: SuggestionResult = await SUGGESTION_MODEL.ainvoke([
+    suggestion_result: SuggestionResult = await get_suggestion_model().ainvoke([
         SystemMessage(content=COMPLIANCE_SUGGESTION_PROMPT),
         HumanMessage(content=findings_text),
     ])
@@ -248,7 +269,7 @@ async def generate_suggestions(state: ComplianceState):
 
     # Run summary LLM in parallel with nothing (already after suggestions), but
     # isolate it so future sibling tasks can be added without sequencing concerns.
-    summary_result: ComplianceSummaryResult = await SUMMARY_MODEL.ainvoke([
+    summary_result: ComplianceSummaryResult = await get_summary_model().ainvoke([
         SystemMessage(content=COMPLIANCE_SUMMARY_PROMPT),
         HumanMessage(content=summary_input),
     ])
@@ -319,7 +340,7 @@ async def generate_report(state: ComplianceState, config: RunnableConfig):
 
                         """
 
-    report_result = await REPORT_MODEL.ainvoke([
+    report_result = await get_report_model().ainvoke([
         SystemMessage(content=COMPLIANCE_REPORT_PROMPT),
         HumanMessage(content=report_input),
     ])

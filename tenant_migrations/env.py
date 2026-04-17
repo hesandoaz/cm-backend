@@ -31,7 +31,11 @@ target_metadata = TenantBase.metadata
 def _get_url() -> str:
     """Read DATABASE_URL from the environment, falling back to alembic.ini."""
     url = os.environ.get("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
-    return url.replace("postgresql://", "postgresql+psycopg://", 1)
+    if url.startswith("postgres://"):
+        url = url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return url
 
 
 def run_migrations_offline() -> None:

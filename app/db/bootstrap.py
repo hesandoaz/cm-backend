@@ -65,9 +65,13 @@ def bootstrap_seed_data() -> None:
         _provision_demo_tenant()
 
     except (ProgrammingError, SQLAlchemyError) as exc:
-        raise RuntimeError(
-            "Database schema is not initialized. Run 'alembic upgrade head' in apps/api."
-        ) from exc
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(
+            "Database schema is not initialized. Run 'alembic upgrade head' first. "
+            "Skipping bootstrap_seed_data(). Error: %s", exc
+        )
+        return
 
 
 def _provision_demo_tenant() -> None:
