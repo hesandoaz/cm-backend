@@ -10,60 +10,8 @@ from app.db.session import session_scope
 
 def bootstrap_seed_data() -> None:
     try:
-        with session_scope() as session:
-            existing_superadmin = session.execute(
-                select(UserTable.id).where(UserTable.role == "superadmin")
-            ).first()
-            if existing_superadmin:
-                return
-
-            now = datetime.now(UTC)
-
-            # --- Superadmin user (central DB only) ---
-            superadmin = UserTable(
-                id="usr_superadmin_001",
-                name="Super Admin",
-                email="superadmin@cm-ai.local",
-                role="superadmin",
-                avatar_color="#7C3AED",
-                password_hash=hash_password("SuperAdmin123!"),
-                is_active=True,
-                created_at=now,
-                updated_at=now,
-            )
-            session.add(superadmin)
-
-            # --- Demo tenant record ---
-            demo_tenant = TenantTable(
-                id="tnt_demo_001",
-                name="Demo Tenant",
-                domain="demo.cm-ai.local",
-                status="active",
-                db_name="tenant_tnt_demo_001",
-                created_at=now,
-            )
-            session.add(demo_tenant)
-
-            # UserTenantMappings will be added after we create users in the tenant DB.
-            # We pre-register them here so the mapping IDs are stable.
-            session.add(UserTenantMappingTable(
-                id="utm_admin_001",
-                user_id="usr_admin_001",
-                email="admin@cm-ai.local",
-                tenant_id="tnt_demo_001",
-                created_at=now,
-            ))
-            session.add(UserTenantMappingTable(
-                id="utm_eng_001",
-                user_id="usr_eng_001",
-                email="engineer@cm-ai.local",
-                tenant_id="tnt_demo_001",
-                created_at=now,
-            ))
-
-        # --- Provision the demo tenant DB and seed all tenant data ---
+        _seed_central_data()
         _provision_demo_tenant()
-
     except (ProgrammingError, SQLAlchemyError) as exc:
         import logging
         logger = logging.getLogger(__name__)
@@ -71,7 +19,56 @@ def bootstrap_seed_data() -> None:
             "Database schema is not initialized. Run 'alembic upgrade head' first. "
             "Skipping bootstrap_seed_data(). Error: %s", exc
         )
-        return
+
+
+def _seed_central_data() -> None:
+    """Seed central-DB rows (superadmin, demo tenant, user-tenant mappings) if absent."""
+    with session_scope() as session:
+        existing_superadmin = session.execute(
+            select(UserTable.id).where(UserTable.role == "superadmin")
+        ).first()
+        if existing_superadmin:
+            return
+
+        now = datetime.now(UTC)
+
+        superadmin = UserTable(
+            id="usr_superadmin_001",
+            name="Super Admin",
+            email="superadmin@cm-ai.local",
+            role="superadmin",
+            avatar_color="#7C3AED",
+            password_hash=hash_password("SuperAdmin123!"),
+            is_active=True,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(superadmin)
+
+        demo_tenant = TenantTable(
+            id="tnt_demo_001",
+            name="Demo Tenant",
+            domain="demo.cm-ai.local",
+            status="active",
+            db_name="tenant_tnt_demo_001",
+            created_at=now,
+        )
+        session.add(demo_tenant)
+
+        session.add(UserTenantMappingTable(
+            id="utm_admin_001",
+            user_id="usr_admin_001",
+            email="admin@cm-ai.local",
+            tenant_id="tnt_demo_001",
+            created_at=now,
+        ))
+        session.add(UserTenantMappingTable(
+            id="utm_eng_001",
+            user_id="usr_eng_001",
+            email="engineer@cm-ai.local",
+            tenant_id="tnt_demo_001",
+            created_at=now,
+        ))
 
 
 def _provision_demo_tenant() -> None:
@@ -155,6 +152,8 @@ def _provision_demo_tenant() -> None:
             for folder in folders:
                 db.add(folder)
 
-    except Exception:
-        # Tenant DB seeding is best-effort on bootstrap
-        pass
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning(
+            "Tenant DB seeding for '%s' failed (best-effort): %s", tenant_db_name, exc
+        )
