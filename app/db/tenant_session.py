@@ -9,6 +9,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.settings import get_settings
+from app.db.session import _normalize_sync_url
 
 _engine_cache: dict[str, Engine] = {}
 _cache_lock = threading.Lock()
@@ -16,7 +17,7 @@ _cache_lock = threading.Lock()
 
 def _build_tenant_db_url(tenant_db_name: str) -> str:
     settings = get_settings()
-    parsed = urlparse(settings.database_url)
+    parsed = urlparse(_normalize_sync_url(settings.database_url))
 
     if parsed.scheme.startswith("sqlite"):
         current_path = Path(parsed.path)

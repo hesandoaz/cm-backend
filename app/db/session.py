@@ -8,6 +8,14 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.settings import get_settings
 
 
+def _normalize_sync_url(url: str) -> str:
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+psycopg://", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return url
+
+
 @lru_cache
 def get_engine():
     settings = get_settings()
@@ -19,7 +27,7 @@ def get_engine():
     if settings.database_url.startswith("sqlite"):
         engine_kwargs["connect_args"] = {"check_same_thread": False}
 
-    return create_engine(settings.database_url, **engine_kwargs)
+    return create_engine(_normalize_sync_url(settings.database_url), **engine_kwargs)
 
 
 @lru_cache
