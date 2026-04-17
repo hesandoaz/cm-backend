@@ -16,8 +16,8 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
 
     refresh_cookie_name: str = "cm_ai_refresh_token"
-    refresh_cookie_secure: bool = False
-    refresh_cookie_samesite: str = "lax"
+    refresh_cookie_secure: bool = True
+    refresh_cookie_samesite: str = "none"
     web_app_base_url: str = "http://localhost:3000"
     cors_allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cors_allow_methods: str = "GET,POST,PUT,PATCH,DELETE,OPTIONS"

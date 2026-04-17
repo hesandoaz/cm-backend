@@ -82,16 +82,16 @@ def create_access_token(
     return _create_token(payload, timedelta(minutes=settings.access_token_expire_minutes))
 
 
-def create_refresh_token(*, subject: str, token_id: str) -> str:
+def create_refresh_token(*, subject: str, token_id: str, tenant_id: str | None = None) -> str:
     settings = get_settings()
-    return _create_token(
-        {
-            "sub": subject,
-            "type": "refresh",
-            "jti": token_id,
-        },
-        timedelta(days=settings.refresh_token_expire_days),
-    )
+    payload: dict[str, Any] = {
+        "sub": subject,
+        "type": "refresh",
+        "jti": token_id,
+    }
+    if tenant_id is not None:
+        payload["tenant_id"] = tenant_id
+    return _create_token(payload, timedelta(days=settings.refresh_token_expire_days))
 
 
 def decode_token(token: str, expected_type: str) -> dict[str, Any]:

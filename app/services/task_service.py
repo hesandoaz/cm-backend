@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, timedelta
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.db.tenant_models import TaskDependencyTable, TaskTable
@@ -31,6 +32,9 @@ class TaskService:
         grouped: dict[str | None, list[TaskTable]] = defaultdict(list)
         for t in tasks:
             grouped[t.group_id].append(t)
+
+        db.execute(update(TaskTable).where(TaskTable.board_id == board_id).values(wbs=None))
+        db.flush()
 
         milestone_counter = 0
         for gid in [g.id for g in groups] + [None]:
