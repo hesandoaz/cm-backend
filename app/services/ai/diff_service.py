@@ -278,16 +278,18 @@ class DiffService:
     async def delete_old_version(self, document_id: str, version: str, tenant_db_name: str):
         logger.info("[DiffService] Deleting old version: document_id=%s version=%s", document_id, version)
         with tenant_session_scope(tenant_db_name) as db:
-            db.execute(
-                text("""
-                    DELETE FROM langchain_pg_embedding
-                    WHERE cmetadata @> :metadata_filter
-                """),
-                {"metadata_filter": json.dumps({
-                                    "document_id": document_id,
-                                    "version": str(version)
-                                })}
-            )
+            embeddings_exist = db.execute(text("SELECT to_regclass('langchain_pg_embedding')")).scalar() is not None
+            if embeddings_exist:
+                db.execute(
+                    text("""
+                        DELETE FROM langchain_pg_embedding
+                        WHERE cmetadata @> :metadata_filter
+                    """),
+                    {"metadata_filter": json.dumps({
+                                        "document_id": document_id,
+                                        "version": str(version)
+                                    })}
+                )
         logger.info("[DiffService] Deleted old version: document_id=%s version=%s", document_id, version)
     
     async def change_log_summary(self, change_logs:dict):

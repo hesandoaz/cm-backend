@@ -135,13 +135,15 @@ class ProjectRepository:
         db.execute(delete(FolderTable).where(FolderTable.project_id == project_id))
         db.execute(delete(ProjectMemberTable).where(ProjectMemberTable.project_id == project_id))
         db.delete(project)
-        db.execute(
-            text("""
-                DELETE FROM langchain_pg_embedding
-                WHERE cmetadata @> :metadata_filter
-                """),
-            {"metadata_filter": json.dumps({"project_id": project_id})}
-        )
+        embeddings_exist = db.execute(text("SELECT to_regclass('langchain_pg_embedding')")).scalar() is not None
+        if embeddings_exist:
+            db.execute(
+                text("""
+                    DELETE FROM langchain_pg_embedding
+                    WHERE cmetadata @> :metadata_filter
+                    """),
+                {"metadata_filter": json.dumps({"project_id": project_id})}
+            )
         return True
 
     @staticmethod

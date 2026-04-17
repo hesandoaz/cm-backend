@@ -360,24 +360,28 @@ class DocumentRepository:
         if not rows:
             return 0
         valid_ids = [row.id for row in rows]
-        for doc_id in valid_ids:
-            db.execute(
-                text("DELETE FROM langchain_pg_embedding WHERE cmetadata @> :metadata_filter"),
-                {"metadata_filter": json.dumps({"document_id": doc_id})},
-            )
+        embeddings_exist = db.execute(text("SELECT to_regclass('langchain_pg_embedding')")).scalar() is not None
+        if embeddings_exist:
+            for doc_id in valid_ids:
+                db.execute(
+                    text("DELETE FROM langchain_pg_embedding WHERE cmetadata @> :metadata_filter"),
+                    {"metadata_filter": json.dumps({"document_id": doc_id})},
+                )
         db.execute(sa_delete(DocumentTable).where(DocumentTable.id.in_(valid_ids)))
         db.flush()
         return len(valid_ids)
 
     def delete(self, *, db: Session, document_id: str) -> DocumentTable | None:
         row = db.execute(select(DocumentTable).where(DocumentTable.id == document_id)).scalar_one_or_none()
-        db.execute(
-            text("""
-                DELETE FROM langchain_pg_embedding
-                WHERE cmetadata @> :metadata_filter
-                """),
-            {"metadata_filter": json.dumps({"document_id": document_id})}
-        )
+        embeddings_exist = db.execute(text("SELECT to_regclass('langchain_pg_embedding')")).scalar() is not None
+        if embeddings_exist:
+            db.execute(
+                text("""
+                    DELETE FROM langchain_pg_embedding
+                    WHERE cmetadata @> :metadata_filter
+                    """),
+                {"metadata_filter": json.dumps({"document_id": document_id})}
+            )
         if row is None:
             return None
         db.delete(row)
