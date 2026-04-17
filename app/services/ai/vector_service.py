@@ -27,23 +27,54 @@ dotenv.load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-EMBEDDING_MODEL = init_embeddings(model="text-embedding-3-large", provider="openai")
-COMPRESSOR_MODEL = CohereRerank(model="rerank-v3.5", top_n=8)
+_EMBEDDING_MODEL = None
+_COMPRESSOR_MODEL = None
+
+
+def _get_embedding_model():
+    global _EMBEDDING_MODEL
+    if _EMBEDDING_MODEL is None:
+        _EMBEDDING_MODEL = init_embeddings(model="text-embedding-3-large", provider="openai")
+    return _EMBEDDING_MODEL
+
+
+def _get_compressor_model():
+    global _COMPRESSOR_MODEL
+    if _COMPRESSOR_MODEL is None:
+        _COMPRESSOR_MODEL = CohereRerank(model="rerank-v3.5", top_n=8)
+    return _COMPRESSOR_MODEL
+
+EMBEDDING_MODEL = property(_get_embedding_model)  # backwards-compat alias — not used directly
+COMPRESSOR_MODEL = property(_get_compressor_model)
 
 def _get_parser_client():
     from llama_cloud import AsyncLlamaCloud
     return AsyncLlamaCloud(api_key=os.environ["LLAMA_CLOUD_API_KEY"])
-SEMANTIC_SPLITTER = SemanticChunker(
-    EMBEDDING_MODEL,
-    min_chunk_size=350,
-    buffer_size=3,
-    breakpoint_threshold_type="percentile",
-    breakpoint_threshold_amount=90,
-)
-RECURSIVE_SPLITTER = RecursiveCharacterTextSplitter(
-    chunk_size=1000,
-    chunk_overlap=200,
-)
+
+_SEMANTIC_SPLITTER = None
+_RECURSIVE_SPLITTER = None
+
+def _get_semantic_splitter():
+    global _SEMANTIC_SPLITTER
+    if _SEMANTIC_SPLITTER is None:
+        _SEMANTIC_SPLITTER = SemanticChunker(
+            _get_embedding_model(),
+            min_chunk_size=350,
+            buffer_size=3,
+            breakpoint_threshold_type="percentile",
+            breakpoint_threshold_amount=90,
+        )
+    return _SEMANTIC_SPLITTER
+
+def _get_recursive_splitter():
+    global _RECURSIVE_SPLITTER
+    if _RECURSIVE_SPLITTER is None:
+        _RECURSIVE_SPLITTER = RecursiveCharacterTextSplitter(
+            chunk_size=1000,
+            chunk_overlap=200,
+        )
+    return _RECURSIVE_SPLITTER
+
 
 def _build_tenant_db_url(tenant_db_name: str) -> str:
     from app.core.settings import get_settings
@@ -64,7 +95,7 @@ class VectorService:
         self.vectorstore = PGVector(
             connection=tenant_connection,
             collection_name="documents",
-            embeddings=EMBEDDING_MODEL,
+            embeddings=_get_embedding_model(),
         )
         self.vectorstore.create_collection()
         
@@ -147,7 +178,7 @@ class VectorService:
             logger.info("[VectorService] Hybrid (RRF) results: %d docs", len(hybrid_results))
 
             rerank = ContextualCompressionRetriever(
-                base_compressor=COMPRESSOR_MODEL,
+                base_compressor=_get_compressor_model(),
                 base_retriever=self._list_to_retriever(hybrid_results),
             )
             result = await rerank.ainvoke(query)
@@ -163,8 +194,8 @@ class VectorService:
     def split_docs(self, docs: list[Document]):
         logger.info("[VectorService] Splitting %d docs", len(docs))
         try:
-            semantic_docs = SEMANTIC_SPLITTER.split_documents(docs)
-            recursive_docs = RECURSIVE_SPLITTER.split_documents(semantic_docs)
+            semantic_docs = _get_semantic_splitter().split_documents(docs)
+            recursive_docs = _get_recursive_splitter().split_documents(semantic_docs)
 
             for index, chunk in enumerate(recursive_docs):
                 chunk.metadata["chunk_index"] = index
@@ -479,7 +510,7 @@ class RegulationVectorService:
         self.regulation_store = PGVector(
             connection=regulation_connection,
             collection_name="regulations",
-            embeddings=EMBEDDING_MODEL,
+            embeddings=_get_embedding_model(),
             create_extension=False
         )
 
